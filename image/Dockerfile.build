@@ -1,0 +1,9 @@
+# Tools for building the live image and testing it in a virtual machine.
+FROM debian:trixie
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    gcc pkg-config libinput-dev libudev-dev libxkbcommon-dev \
+    squashfs-tools xorriso mtools dosfstools grub-pc-bin grub-efi-amd64-bin grub-common \
+    qemu-system-x86 qemu-utils ovmf socat python3 python3-pil cpio ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends meson patch libwlroots-0.18-dev \
+    && rm -rf /var/lib/apt/lists/*

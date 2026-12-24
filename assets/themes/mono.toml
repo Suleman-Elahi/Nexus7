@@ -1,0 +1,15 @@
+name = "Paper-White"
+background = "#0a0b0c"
+surface = "#0f1112"
+text = "#dfe6e8"
+accent = "#b9c6ca"
+second = "#7d8b90"
+dim = "#66727a"
+select = "#8f9ea3"
+select_text = "#0a0b0c"
+scene = "grid"
+layout = "classic"
+ansi = [
+  "#22272a", "#a8908c", "#94a596", "#bdb79e", "#8b9aa8", "#a596a8", "#93aaac", "#c9d1d3",
+  "#59656b", "#cfb2ad", "#b7cbb9", "#e2dbc0", "#adbfd0", "#cbb9cf", "#b6d1d3", "#f7fbfc",
+]

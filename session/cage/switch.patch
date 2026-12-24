@@ -1,0 +1,59 @@
+Super+Escape, Super+L and Super+V ask for the Nexus-7 desktop back: Cage writes one byte
+("s", "l" or "v") to the descriptor named by NEXUS7_SWITCH_FD, and the session supervisor on
+the other end releases the screen. Without the variable Cage behaves as before. Applies to
+Cage 0.1.5, 0.2 and 0.3.
+
+diff -U1 -r a/seat.c b/seat.c
+--- a/seat.c
++++ b/seat.c
+@@ -16,2 +16,3 @@
+ #include <string.h>
++#include <unistd.h>
+ #include <wayland-server-core.h>
+@@ -255,2 +256,18 @@
+ 
++/* Tells the Nexus-7 session supervisor, if there is one, that the user wants the desktop. */
++static void
++nexus7_switch_request(char byte)
++{
++	static int fd = -2;
++	if (fd == -2) {
++		const char *env = getenv("NEXUS7_SWITCH_FD");
++		fd = env ? atoi(env) : -1;
++	}
++	if (fd >= 0) {
++		if (write(fd, &byte, 1) < 0) {
++			/* The supervisor is gone; nothing else to do. */
++		}
++	}
++}
++
+ static bool
+@@ -291,2 +308,27 @@
+ 	uint32_t modifiers = wlr_keyboard_get_modifiers(keyboard);
++	/* Super+Escape, Super+L and Super+V bring the Nexus-7 desktop back without ending the
++	 * program: to show it, to lock the screen and to open the clipboard history. */
++	if ((modifiers & WLR_MODIFIER_LOGO) && event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {
++		/* A layout without Latin letters falls back to the key's meaning in the first one. */
++		const xkb_keysym_t *first = NULL;
++		int nfirst = 0;
++		if (nsyms > 0 && syms[0] >= 0x100 && syms[0] < 0xfd00) {
++			nfirst = xkb_keymap_key_get_syms_by_level(keyboard->keymap, event->keycode + 8, 0, 0, &first);
++		}
++		for (int i = 0; i < nsyms + nfirst; i++) {
++			xkb_keysym_t sym = i < nsyms ? syms[i] : first[i - nsyms];
++			char request = 0;
++			if (sym == XKB_KEY_Escape) {
++				request = 's';
++			} else if (sym == XKB_KEY_l || sym == XKB_KEY_L) {
++				request = 'l';
++			} else if (sym == XKB_KEY_v || sym == XKB_KEY_V) {
++				request = 'v';
++			}
++			if (request) {
++				nexus7_switch_request(request);
++				handled = true;
++			}
++		}
++	}
+ 	if ((modifiers & WLR_MODIFIER_ALT) && event->state == WL_KEYBOARD_KEY_STATE_PRESSED) {

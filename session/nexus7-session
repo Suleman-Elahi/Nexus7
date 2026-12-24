@@ -1,0 +1,33 @@
+#!/bin/sh
+# Starts the desktop on this console and returns when the user leaves it.
+export XDG_SESSION_TYPE=tty XDG_CURRENT_DESKTOP=nexus7
+state=${XDG_STATE_HOME:-$HOME/.local/state}/nexus7
+mkdir -p "$state"
+
+# Without a systemd user session nobody else provides a D-Bus.
+run=
+if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
+    run=dbus-run-session
+    if [ -z "$NEXUS7_NO_AUDIO" ] && command -v pipewire >/dev/null; then
+        exec dbus-run-session -- env NEXUS7_NO_AUDIO=1 sh -c '
+            pipewire & p=$!; wireplumber & w=$!; pipewire-pulse & u=$!
+            "$0"; kill $p $w $u' "$0"
+    fi
+fi
+
+marker=${XDG_RUNTIME_DIR:-$state}/nexus7-locked
+# A handler rather than '' so that programs started from the desktop still get these signals.
+trap : INT QUIT TSTP
+while :; do
+    $run nexus7 2>"$state/session.log"
+    code=$?
+    # The desktop ended while the screen was locked: bring it back, still locked.
+    [ -e "$marker" ] || break
+    sleep 2
+done
+if [ $code -ne 0 ]; then
+    echo "The Nexus-7 desktop ended with an error:"
+    tail -n 5 "$state/session.log"
+    echo "Type nexus7-session to start it again."
+fi
+exit $code

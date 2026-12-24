@@ -1,0 +1,15 @@
+name = "DOS-Blue"
+background = "#00004a"
+surface = "#0000a8"
+text = "#e4e4e4"
+accent = "#54fcfc"
+second = "#00a8a8"
+dim = "#7c8cd8"
+select = "#00a8a8"
+select_text = "#000000"
+scene = "grid"
+layout = "classic"
+ansi = [
+  "#000000", "#a80000", "#00a800", "#a85400", "#5454fc", "#a800a8", "#00a8a8", "#a8a8a8",
+  "#7c7c9c", "#fc5454", "#54fc54", "#fcfc54", "#8c9cfc", "#fc54fc", "#54fcfc", "#fcfcfc",
+]

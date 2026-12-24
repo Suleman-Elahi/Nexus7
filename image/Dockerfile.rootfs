@@ -1,0 +1,22 @@
+# Root file system of the live image: Debian with a kernel and Nexus-7 on top.
+FROM debian:trixie
+ARG BROWSERS=--firefox
+ENV DEBIAN_FRONTEND=noninteractive
+RUN sed -i 's/^Components: main$/Components: main non-free-firmware/' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends linux-image-amd64 live-boot initramfs-tools zstd \
+        systemd-sysv locales console-setup keyboard-configuration bash-completion less procps iproute2 kmod \
+        pciutils usbutils firmware-sof-signed firmware-iwlwifi firmware-realtek firmware-atheros \
+        firmware-intel-graphics firmware-amd-graphics firmware-nvidia-graphics firmware-mediatek htop
+COPY . /opt/nexus7
+RUN useradd -m -s /bin/bash -G sudo nexus && echo nexus:nexus | chpasswd \
+    && /opt/nexus7/install.sh --user nexus --autologin $BROWSERS \
+    && rm -rf /opt/nexus7/dist \
+    && echo 'nexus ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/nexus-live \
+    && echo 'PRETTY_NAME="Nexus-7 (Debian 13)"' > /tmp/name && sed -i '/^PRETTY_NAME=/d' /etc/os-release \
+    && cat /tmp/name >> /etc/os-release && rm /tmp/name \
+    && echo 'en_US.UTF-8 UTF-8' > /etc/locale.gen && locale-gen && echo 'LANG=en_US.UTF-8' > /etc/default/locale \
+    && printf 'Welcome to Nexus-7.\n\nSuper opens the menu. Super+T opens a terminal, Super+B the browser.\n' > /home/nexus/README.txt \
+    && chown nexus:nexus /home/nexus/README.txt \
+    && systemctl set-default multi-user.target \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*

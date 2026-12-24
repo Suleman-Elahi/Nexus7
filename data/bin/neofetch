@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stands in for neofetch when the real one is not installed.
+exec "${NEXUS7_BIN:-nexus7}" fetch

@@ -1,0 +1,15 @@
+name = "Aurora"
+background = "#040a08"
+surface = "#060f0c"
+text = "#8ff0b4"
+accent = "#2fe08a"
+second = "#1fa58c"
+dim = "#2c7a5c"
+select = "#1f9f6b"
+select_text = "#040a08"
+scene = "sunset"
+layout = "classic"
+ansi = [
+  "#33403a", "#c96a4a", "#6ecb4e", "#c5d650", "#4c93b8", "#3aa889", "#2fd0a0", "#a9c9bb",
+  "#566860", "#e58a68", "#9cf07a", "#e6f07c", "#74bbdc", "#63d3b0", "#6ff2cc", "#eafff2",
+]

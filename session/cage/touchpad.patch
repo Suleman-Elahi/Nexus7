@@ -1,0 +1,64 @@
+Taps click on a touchpad, and the mouse settings chosen in Nexus-7 apply inside Cage too:
+NEXUS7_TAP, NEXUS7_NATURAL (0 or 1) and NEXUS7_SPEED (thousandths, -1000 to 1000).
+Applies to Cage 0.1.5, 0.2 and 0.3.
+
+--- a/seat.c
++++ b/seat.c
+@@ -11,12 +11,14 @@
+ #include "config.h"
+ 
+ #include <assert.h>
++#include <libinput.h>
+ #include <linux/input-event-codes.h>
+ #include <stdlib.h>
+ #include <string.h>
+ #include <unistd.h>
+ #include <wayland-server-core.h>
+ #include <wlr/backend.h>
++#include <wlr/backend/libinput.h>
+ #include <wlr/backend/multi.h>
+ #include <wlr/backend/session.h>
+ #include <wlr/types/wlr_cursor.h>
+@@ -204,6 +206,34 @@
+ 	update_capabilities(seat);
+ }
+ 
++/* Cage leaves libinput at its defaults, where a tap on a touchpad does nothing.
++ * Nexus-7 passes its mouse settings in the environment. */
++static void
++tune_pointer(struct wlr_pointer *wlr_pointer)
++{
++	if (!wlr_input_device_is_libinput(&wlr_pointer->base)) {
++		return;
++	}
++
++	struct libinput_device *device = wlr_libinput_get_device_handle(&wlr_pointer->base);
++	const char *tap = getenv("NEXUS7_TAP");
++	const char *natural = getenv("NEXUS7_NATURAL");
++	const char *speed = getenv("NEXUS7_SPEED");
++
++	if (libinput_device_config_tap_get_finger_count(device) > 0) {
++		libinput_device_config_tap_set_enabled(device, tap && strcmp(tap, "0") == 0
++								       ? LIBINPUT_CONFIG_TAP_DISABLED
++								       : LIBINPUT_CONFIG_TAP_ENABLED);
++	}
++	if (natural && libinput_device_config_scroll_has_natural_scroll(device)) {
++		libinput_device_config_scroll_set_natural_scroll_enabled(device, strcmp(natural, "1") == 0);
++	}
++	/* Thousandths, so that the locale cannot change how the number is read. */
++	if (speed && libinput_device_config_accel_is_available(device)) {
++		libinput_device_config_accel_set_speed(device, atoi(speed) / 1000.0);
++	}
++}
++
+ static void
+ handle_new_pointer(struct cg_seat *seat, struct wlr_pointer *wlr_pointer)
+ {
+@@ -216,6 +246,7 @@
+ 	pointer->seat = seat;
+ 	pointer->pointer = wlr_pointer;
+ 	wlr_cursor_attach_input_device(seat->cursor, &wlr_pointer->base);
++	tune_pointer(wlr_pointer);
+ 
+ 	wl_list_insert(&seat->pointers, &pointer->link);
+ 	pointer->destroy.notify = handle_pointer_destroy;

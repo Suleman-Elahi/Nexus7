@@ -1,0 +1,4 @@
+name = "Life"
+icon = "game"
+section = "Games"
+command = ["python3", "life.py"]

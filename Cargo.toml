@@ -1,0 +1,41 @@
+[package]
+name = "nexus7"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Nexus-7: a retro CRT desktop for the Linux console"
+license = "MIT"
+
+[features]
+default = ["kms", "window"]
+# Direct DRM/KMS display with libinput, for running on a bare TTY.
+kms = ["dep:drm", "dep:input", "dep:xkbcommon-dl"]
+# Development window inside an existing Wayland/X11 session, also used under Cage.
+window = ["dep:winit", "dep:softbuffer"]
+
+[dependencies]
+alacritty_terminal = "0.26"
+anyhow = "1"
+flate2 = "1"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp"] }
+libc = "0.2"
+ratatui = "0.30"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tiny-skia = { version = "0.12", default-features = false, features = ["std", "simd"] }
+toml = "1"
+wayland-client = "0.31"
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+drm = { version = "0.15", optional = true }
+input = { version = "0.10", optional = true }
+xkbcommon-dl = { version = "0.4", optional = true }
+winit = { version = "0.30", optional = true }
+softbuffer = { version = "0.4", optional = true }
+
+[profile.dev]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

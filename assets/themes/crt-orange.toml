@@ -1,0 +1,15 @@
+name = "CRT-Orange"
+background = "#0d0906"
+surface = "#120d09"
+text = "#ffb066"
+accent = "#f5791f"
+second = "#c9541a"
+dim = "#8a4a1c"
+select = "#b8601f"
+select_text = "#0d0906"
+scene = "peak"
+layout = "classic"
+ansi = [
+  "#2a1a10", "#c2461a", "#d98a2b", "#ffab4a", "#b5632a", "#d96f4a", "#e09a5a", "#f0c090",
+  "#6b4226", "#ff6a2a", "#f7a83c", "#ffc56e", "#e08a48", "#ff9470", "#ffbe85", "#ffe6c8",
+]

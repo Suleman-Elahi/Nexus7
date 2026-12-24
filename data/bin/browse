@@ -1,0 +1,3 @@
+#!/bin/sh
+# Opens an address in the desktop's web browser. Also used through $BROWSER.
+exec "${NEXUS7_BIN:-nexus7}" browse "$@"

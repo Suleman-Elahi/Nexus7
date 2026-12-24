@@ -1,0 +1,72 @@
+Cage ignores requests to minimize a window and stretches every window over the screen.
+Chrome's "is sharing your screen" notice then covers the page and cannot be dismissed.
+The short context lets this apply to Cage 0.2 and 0.3.
+
+diff -U1 -r a/xdg_shell.c b/xdg_shell.c
+--- a/xdg_shell.c	2026-12-23 18:09:31.661258992 +0530
++++ b/xdg_shell.c	2026-12-23 18:13:16.307273038 +0530
+@@ -16,2 +16,3 @@
+ 
++#include "seat.h"
+ #include "server.h"
+@@ -142,4 +143,10 @@
+ 	struct wlr_xdg_toplevel *parent = xdg_shell_view->xdg_toplevel->parent;
++	struct wlr_xdg_toplevel_state *state = &xdg_shell_view->xdg_toplevel->current;
+ 
+-	return parent == NULL;
++	/* Windows that cannot be resized, such as a browser's screen sharing
++	 * notice, would only be distorted by filling the screen. */
++	bool fixed_size = state->min_width > 0 && state->min_width == state->max_width && state->min_height > 0 &&
++			  state->min_height == state->max_height;
++
++	return parent == NULL && !fixed_size;
+ }
+@@ -226,2 +233,7 @@
+ 
++	/* Centering a window, unlike maximizing it, sends no configure event by itself. */
++	if (xdg_shell_view->xdg_toplevel->base->initial_commit) {
++		wlr_xdg_surface_schedule_configure(xdg_shell_view->xdg_toplevel->base);
++	}
++
+ 	if (!xdg_shell_view->xdg_toplevel->base->initial_commit) {
+@@ -246,2 +258,3 @@
+ 	wl_list_remove(&xdg_shell_view->request_fullscreen.link);
++	wl_list_remove(&xdg_shell_view->request_minimize.link);
+ 	xdg_shell_view->xdg_toplevel = NULL;
+@@ -251,2 +264,23 @@
+ 
++/* There is no taskbar to restore a window from, so minimizing one moves it behind the others. */
++static void
++handle_request_minimize(struct wl_listener *listener, void *data)
++{
++	struct cg_xdg_shell_view *xdg_shell_view = wl_container_of(listener, xdg_shell_view, request_minimize);
++	struct cg_view *view = &xdg_shell_view->view;
++	struct cg_server *server = view->server;
++
++	if (!view->wlr_surface || !xdg_shell_view->xdg_toplevel->requested.minimized ||
++	    wl_list_length(&server->views) < 2) {
++		return;
++	}
++
++	wlr_scene_node_lower_to_bottom(&view->scene_tree->node);
++	wl_list_remove(&view->link);
++	wl_list_insert(server->views.prev, &view->link);
++
++	struct cg_view *next = wl_container_of(server->views.next, next, link);
++	seat_set_focus(server->seat, next);
++}
++
+ static const struct cg_view_impl xdg_shell_view_impl = {
+@@ -287,2 +321,5 @@
+ 
++	xdg_shell_view->request_minimize.notify = handle_request_minimize;
++	wl_signal_add(&toplevel->events.request_minimize, &xdg_shell_view->request_minimize);
++
+ 	toplevel->base->data = xdg_shell_view;
+diff -U1 -r a/xdg_shell.h b/xdg_shell.h
+--- a/xdg_shell.h	2026-12-23 18:09:31.661291504 +0530
++++ b/xdg_shell.h	2026-12-23 18:13:16.291093284 +0530
+@@ -18,2 +18,3 @@
+ 	struct wl_listener request_fullscreen;
++	struct wl_listener request_minimize;
+ };

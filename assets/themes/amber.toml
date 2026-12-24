@@ -1,0 +1,15 @@
+name = "Amber"
+background = "#0a0700"
+surface = "#0f0b00"
+text = "#ffcf5c"
+accent = "#ffb000"
+second = "#b87a00"
+dim = "#7d5a10"
+select = "#a87400"
+select_text = "#0a0700"
+scene = "peak"
+layout = "classic"
+ansi = [
+  "#2b2000", "#c76a00", "#d9a21a", "#ffc93c", "#a8862e", "#d98f3a", "#e0b850", "#f2d79a",
+  "#6e5516", "#ff8c1a", "#f7bf33", "#ffdd6e", "#d1ae52", "#ffb366", "#ffd98a", "#fff3d0",
+]

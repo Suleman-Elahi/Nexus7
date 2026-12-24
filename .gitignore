@@ -1,0 +1,12 @@
+/target
+/dist
+/image/out
+/.sysroot
+/.cargo-env.sh
+/release
+__pycache__/
+*.iso
+*.log
+*.swp
+*~
+.env

@@ -1,0 +1,4 @@
+name = "Disk Usage"
+icon = "disk"
+section = "System"
+command = ["python3", "disk_usage.py"]
