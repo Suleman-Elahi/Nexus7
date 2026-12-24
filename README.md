@@ -2,8 +2,9 @@
 
 A retro CRT-style desktop for Linux. It is not a distribution: you install it on Debian, Ubuntu or Arch.
 
-![Terminal](docs/terminal.png)
+![Terminal](docs/nexus7-fuchsia.png)
 ![Start menu](docs/start-menu.png)
+![Terminal](docs/nexus7-teal.png)
 ![Aurora theme](docs/aurora.png)
 
 ## What it is
