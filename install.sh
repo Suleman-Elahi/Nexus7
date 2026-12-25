@@ -35,6 +35,52 @@ here=$(cd "$(dirname "$0")" && pwd)
 share=/usr/local/share/nexus7
 getty=/etc/systemd/system/getty@tty1.service.d/nexus7-autologin.conf
 die() { echo "install.sh: $*" >&2; exit 1; }
+
+# Graphical apps run in Cage, which needs a graphics driver with OpenGL. Without one Nexus-7 falls
+# back to drawing them with the processor, which is slow and makes video calls stutter.
+check_graphics() {
+    found=
+    for dev in /sys/class/drm/card[0-9]/device /sys/class/drm/card[0-9][0-9]/device; do
+        [ -r "$dev/vendor" ] || continue
+        found=1
+        vendor=$(cat "$dev/vendor")
+        driver=
+        [ -e "$dev/driver" ] && driver=$(basename "$(readlink -f "$dev/driver")")
+        case $vendor:$driver in
+            0x10de:nvidia)
+                # Cage needs the driver's kernel modesetting, which older NVIDIA drivers leave off.
+                if [ "$(cat /sys/module/nvidia_drm/parameters/modeset 2>/dev/null)" != Y ]; then
+                    echo "NOTE: the NVIDIA driver runs without modesetting, so graphical apps may not start."
+                    echo "      Add nvidia_drm.modeset=1 to the kernel command line and restart."
+                fi
+                ;;
+            0x10de:*)
+                echo "NOTE: the NVIDIA graphics card uses the ${driver:-no} driver. Graphical apps may be drawn"
+                echo "      by the processor, which is slow. Install NVIDIA's driver; see Graphics in README.md."
+                ;;
+            *:)
+                echo "NOTE: graphics card $vendor has no driver. Graphical apps may be slow or not start."
+                ;;
+        esac
+    done
+    [ -n "$found" ] || echo "NOTE: no graphics card was found. Graphical apps may be slow or not start."
+}
+
+# 0.8.4 sends one frame and then stops, so a shared screen shows a still picture.
+check_portal() {
+    if [ "$family" = debian ]; then
+        v=$(dpkg-query -W -f '${Version}' xdg-desktop-portal-wlr 2>/dev/null) || v=
+    else
+        v=$(pacman -Q xdg-desktop-portal-wlr 2>/dev/null) || v=
+        v=${v#* }
+    fi
+    case ${v#*:} in
+        0.8.4 | 0.8.4[-+~]*)
+            echo "NOTE: xdg-desktop-portal-wlr $v shows a still picture when you share your screen."
+            echo "      Version 0.8.5 fixes it; see Screen sharing in README.md."
+            ;;
+    esac
+}
 [ "$(id -u)" = 0 ] || die "run this with sudo"
 
 if [ -n "$uninstall" ]; then
@@ -76,7 +122,7 @@ if [ -n "$packages" ]; then
         apt-get update
         [ -n "$bin" ] || apt-get install -y gcc pkg-config libinput-dev libudev-dev
         apt-get install -y --no-install-recommends \
-            cage libinput10 libxkbcommon0 xkb-data libgl1-mesa-dri libegl1 mesa-vulkan-drivers \
+            cage xwayland libinput10 libxkbcommon0 xkb-data libgl1-mesa-dri libegl1 mesa-vulkan-drivers \
             systemd-sysv libpam-systemd dbus-user-session polkitd udisks2 udev sudo \
             pipewire pipewire-pulse pipewire-alsa wireplumber libspa-0.2-bluetooth alsa-ucm-conf rtkit bluez \
             xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk xdg-utils \
@@ -107,7 +153,7 @@ if [ -n "$packages" ]; then
     else
         [ -n "$bin" ] || pacman -S --needed --noconfirm rust gcc pkgconf
         pacman -S --needed --noconfirm \
-            cage libinput libxkbcommon xkeyboard-config mesa \
+            cage xorg-xwayland libinput libxkbcommon xkeyboard-config mesa \
             polkit udisks2 sudo \
             pipewire pipewire-pulse pipewire-alsa wireplumber rtkit bluez bluez-utils \
             xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk xdg-utils \
@@ -205,4 +251,6 @@ if [ -d /run/systemd/system ]; then
 elif command -v systemctl >/dev/null; then
     systemctl enable NetworkManager bluetooth || true
 fi
+check_graphics
+check_portal
 echo "Nexus-7 is installed. Restart, then log in on the first console."

@@ -522,9 +522,71 @@ fn link_desktop() {
                 if let Some(Ok(mut child)) = argv.next().map(|cmd| Command::new(cmd).args(argv).spawn()) {
                     std::thread::spawn(move || child.wait());
                 }
+            } else if kind == "p" {
+                reclaim_portals();
             }
         }
     });
+}
+
+fn quiet(c: &str, a: &[&str]) {
+    let _ = Command::new("timeout").arg("3").arg(c).args(a).stdout(Stdio::null()).stderr(Stdio::null()).status();
+}
+
+fn systemd() -> bool {
+    Path::new("/run/systemd/system").exists()
+}
+
+fn portal_backends(verb: &'static str) {
+    let mut a = vec!["--user", verb];
+    a.extend(PORTAL_BACKENDS);
+    quiet("systemctl", &a);
+}
+
+fn stop_portals() {
+    // The main portal goes first: while it runs, it restarts any backend that stops.
+    quiet("systemctl", &["--user", "stop", "xdg-desktop-portal"]);
+    portal_backends("stop");
+}
+
+/// Points the desktop portals at this Cage, so that screen sharing captures its screen.
+fn publish_display() {
+    quiet(
+        "dbus-update-activation-environment",
+        &["--systemd", "WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE", "DISPLAY"],
+    );
+    if systemd() {
+        // A running portal keeps the display it started with.
+        stop_portals();
+        portal_backends("reset-failed");
+        // If an earlier Cage crashed, D-Bus may still wait for a failed activation and would
+        // not try again for two minutes. Starting the services directly ends that wait.
+        portal_backends("start");
+    }
+}
+
+/// The value of `key` in `systemctl --user show-environment` output.
+fn env_value<'a>(listing: &'a str, key: &str) -> Option<&'a str> {
+    listing.lines().find_map(|l| l.strip_prefix(key)?.strip_prefix('='))
+}
+
+/// Whether the portals were last pointed at this Cage. Every Cage has its own display, and
+/// while one program is in the background another may have taken the portals.
+fn owns_portals() -> bool {
+    let Some(ours) = std::env::var_os("WAYLAND_DISPLAY") else { return false };
+    let Ok(out) = Command::new("timeout").args(["3", "systemctl", "--user", "show-environment"]).stderr(Stdio::null()).output()
+    else {
+        return false;
+    };
+    env_value(&String::from_utf8_lossy(&out.stdout), "WAYLAND_DISPLAY") == ours.to_str()
+}
+
+/// Back on screen after another program may have run: take the portals back if needed.
+/// Restarting portals we already own would end a screen share in progress.
+fn reclaim_portals() {
+    if !systemd() || !owns_portals() {
+        publish_display();
+    }
 }
 
 /// Runs inside Cage: publishes the new Wayland display to D-Bus so that the desktop
@@ -532,33 +594,10 @@ fn link_desktop() {
 pub fn session(argv: &[String]) -> Result<i32> {
     let (cmd, args) = argv.split_first().context("no program given")?;
     link_desktop();
-    let quiet = |c: &str, a: &[&str]| {
-        let _ = Command::new("timeout").arg("3").arg(c).args(a).stdout(Stdio::null()).stderr(Stdio::null()).status();
-    };
-    let backends = |verb: &'static str| {
-        let mut a = vec!["--user", verb];
-        a.extend(PORTAL_BACKENDS);
-        a
-    };
-    let systemd = Path::new("/run/systemd/system").exists();
-    // The main portal goes first: while it runs, it restarts any backend that stops.
-    let stop_portals = || {
-        quiet("systemctl", &["--user", "stop", "xdg-desktop-portal"]);
-        quiet("systemctl", &backends("stop"));
-    };
-    quiet(
-        "dbus-update-activation-environment",
-        &["--systemd", "WAYLAND_DISPLAY", "XDG_CURRENT_DESKTOP", "XDG_SESSION_TYPE", "DISPLAY"],
-    );
-    if systemd {
-        stop_portals();
-        quiet("systemctl", &backends("reset-failed"));
-        // If an earlier Cage crashed, D-Bus may still wait for a failed activation and would
-        // not try again for two minutes. Starting the services directly ends that wait.
-        quiet("systemctl", &backends("start"));
-    }
+    publish_display();
     let status = Command::new(cmd).args(args).status().with_context(|| format!("starting {cmd}"));
-    if systemd {
+    // Portals that another Cage has taken over may be serving a screen share there.
+    if systemd() && owns_portals() {
         stop_portals();
     }
     Ok(status?.code().unwrap_or(1))
@@ -567,6 +606,13 @@ pub fn session(argv: &[String]) -> Result<i32> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reads_the_user_manager_environment() {
+        let listing = "HOME=/home/a\nWAYLAND_DISPLAY_X=no\nWAYLAND_DISPLAY=wayland-2\nXDG_SESSION_TYPE=wayland\n";
+        assert_eq!(env_value(listing, "WAYLAND_DISPLAY"), Some("wayland-2"));
+        assert_eq!(env_value("HOME=/home/a\n", "WAYLAND_DISPLAY"), None);
+    }
 
     #[test]
     fn parses_entries_and_expands_fields() {

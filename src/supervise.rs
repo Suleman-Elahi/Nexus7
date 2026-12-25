@@ -5,7 +5,8 @@
 //!   stdout  "event active" | "event minimized" | "event restore-failed <why>" |
 //!           "event exited <code>" | "clipboard <base64>"
 //!   fd $NEXUS7_CTL_FD  "e" (restore) | "c <base64>" (clipboard) | "o <base64>" (run a command)
-//! "c" and "o" are passed on to `gui-session` over fd $NEXUS7_LINK_FD, which sends back
+//! "c" and "o" are passed on to `gui-session` over fd $NEXUS7_LINK_FD, as is "p " after a
+//! restore (take the desktop portals back if another session has them), and it sends back
 //! "clipboard <base64>". Cage writes a byte to fd $NEXUS7_SWITCH_FD: "s" on Super+Esc, "l" on
 //! Super+L and "v" on Super+V. "event minimized" may carry why the screen was given up.
 use anyhow::{Context, Result};
@@ -444,6 +445,8 @@ pub fn run(argv: Vec<String>) -> Result<i32> {
                             minimized = false;
                             power = Config::load().0.power;
                             activity.reset();
+                            // Another program may have taken the screen-sharing portals meanwhile.
+                            let _ = writeln!(link, "p ");
                             emit("event active");
                         }
                         Err(e) => emit(&format!("event restore-failed {e:#}")),
